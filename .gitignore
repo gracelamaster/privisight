@@ -1,0 +1,14 @@
+__pycache__/
+*.pyc
+
+privisight-env/
+
+unknown_faces/
+
+event_*.mp4
+
+*.db-journal
+
+.vscode/
+
+.env
