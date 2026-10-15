@@ -1,5 +1,7 @@
 import sqlite3
+import pickle
 import os
+import cv2
 
 DB_PATH = "data/faces.db"
 
@@ -32,13 +34,112 @@ def view_people():
 
 
 def add_person():
-    name = input("\nEnter name: ").strip()
+
+    print("\nENROLL PERSON")
+    print("---------------------")
+
+    name = input(
+        "Enter person's name: "
+    ).strip()
 
     if not name:
-        print("Name cannot be blank.")
+
+        print(
+            "Name cannot be blank."
+        )
+
+        return
+
+    print()
+    print("Enrollment Method")
+    print("1. Existing Image")
+    print("2. Webcam Capture")
+
+    method = input(
+        "\nSelection: "
+    )
+
+    image_path = ""
+
+    if method == "1":
+
+        image_path = input(
+            "\nImage path: "
+        ).strip()
+
+        if not os.path.exists(image_path):
+
+            print(
+                "Image not found."
+            )
+
+            return
+
+    elif method == "2":
+
+        print(
+            "\nOpening camera..."
+        )
+
+        cap = cv2.VideoCapture(0)
+
+        ret, frame = cap.read()
+
+        cap.release()
+
+        if not ret:
+
+            print(
+                "Could not capture image."
+            )
+
+            return
+
+        os.makedirs(
+            "known_faces",
+            exist_ok=True
+        )
+
+        image_path = (
+            f"known_faces/"
+            f"{name.lower()}.jpg"
+        )
+
+        cv2.imwrite(
+            image_path,
+            frame
+        )
+
+        print(
+            f"Saved image: {image_path}"
+        )
+
+    else:
+
+        print(
+            "Invalid option."
+        )
+
+        return
+
+    image = face_recognition.load_image_file(
+        image_path
+    )
+
+    encodings = face_recognition.face_encodings(
+        image
+    )
+
+    if len(encodings) == 0:
+
+        print(
+            "No face found in image."
+        )
+
         return
 
     conn = get_connection()
+
     cursor = conn.cursor()
 
     cursor.execute(
@@ -49,17 +150,34 @@ def add_person():
         (name,)
     )
 
+    person_id = cursor.lastrowid
+
+    cursor.execute(
+        """
+        INSERT INTO FaceEncodings
+        (PersonID, EncodingData)
+        VALUES (?, ?)
+        """,
+        (
+            person_id,
+            pickle.dumps(
+                encodings[0]
+            )
+        )
+    )
+
     conn.commit()
 
-    print(
-        f"\nPerson added successfully."
-    )
-
-    print(
-        f"PersonID: {cursor.lastrowid}"
-    )
-
     conn.close()
+
+    print()
+    print(
+        f"{name} enrolled successfully."
+    )
+
+    print(
+        f"PersonID = {person_id}"
+    )
 
 
 def view_encodings():
@@ -273,12 +391,13 @@ while True:
 
     print("1. View People")
     print("2. Add Person")
-    print("3. View Face Encodings")
-    print("4. View Detections")
-    print("5. View Events")
-    print("6. Review Unknown Faces")
-    print("7. System Status")
-    print("8. Exit")
+    print("3. Enroll Person")
+    print("4. View Face Encodings")
+    print("5. View Detections")
+    print("6. View Events")
+    print("7. Review Unknown Faces")
+    print("8. System Status")
+    print("9. Exit")
 
     choice = input("\nSelection: ")
 
