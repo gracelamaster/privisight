@@ -2,6 +2,7 @@ import sqlite3
 import pickle
 import os
 import cv2
+import face_recognition
 
 DB_PATH = "data/faces.db"
 
@@ -179,6 +180,97 @@ def add_person():
         f"PersonID = {person_id}"
     )
 
+def manage_people():
+
+    conn = get_connection()
+    cursor = conn.cursor()
+
+    while True:
+
+        print("\nMANAGE PEOPLE")
+        print("---------------------------")
+
+        cursor.execute("""
+        SELECT PersonID, Name
+        FROM People
+        ORDER BY PersonID
+        """)
+
+        rows = cursor.fetchall()
+
+        for row in rows:
+            print(
+                f"ID: {row[0]}  Name: {row[1]}"
+            )
+
+        print("\n1. Rename Person")
+        print("2. Delete Person")
+        print("3. Back")
+
+        choice = input(
+            "\nSelection: "
+        )
+
+        if choice == "1":
+
+            person_id = input(
+                "Person ID: "
+            )
+
+            new_name = input(
+                "New Name: "
+            )
+
+            cursor.execute(
+                """
+                UPDATE People
+                SET Name = ?
+                WHERE PersonID = ?
+                """,
+                (new_name, person_id)
+            )
+
+            conn.commit()
+
+            print("Updated.")
+
+        elif choice == "2":
+
+            person_id = input(
+                "Person ID: "
+            )
+
+            confirm = input(
+                f"Delete PersonID {person_id}? (y/n): "
+            )
+
+            if confirm.lower() == "y":
+
+                cursor.execute(
+                    """
+                    DELETE FROM FaceEncodings
+                    WHERE PersonID = ?
+                    """,
+                    (person_id,)
+                )
+
+                cursor.execute(
+                    """
+                    DELETE FROM People
+                    WHERE PersonID = ?
+                    """,
+                    (person_id,)
+                )
+
+                conn.commit()
+
+                print("Deleted.")
+
+        elif choice == "3":
+
+            break
+
+    conn.close()
 
 def view_encodings():
     conn = get_connection()
@@ -391,13 +483,14 @@ while True:
 
     print("1. View People")
     print("2. Add Person")
-    print("3. Enroll Person")
-    print("4. View Face Encodings")
-    print("5. View Detections")
-    print("6. View Events")
-    print("7. Review Unknown Faces")
-    print("8. System Status")
-    print("9. Exit")
+    print("3. Manage People")
+    print("4. Enroll Person")
+    print("5. View Face Encodings")
+    print("6. View Detections")
+    print("7. View Events")
+    print("8. Review Unknown Faces")
+    print("9. System Status")
+    print("10. Exit")
 
     choice = input("\nSelection: ")
 
@@ -407,23 +500,25 @@ while True:
     elif choice == "2":
         add_person()
     elif choice == "3":
-        enroll_person()
+        manage_people()
     elif choice == "4":
+        enroll_person()
+    elif choice == "5":
         view_encodings()
 
-    elif choice == "5":
+    elif choice == "6":
         view_detections()
 
-    elif choice == "6":
+    elif choice == "7":
         view_events()
 
-    elif choice == "7":
+    elif choice == "8":
         review_unknown_faces()
 
-    elif choice == "8":
+    elif choice == "9":
         system_status()
 
-    elif choice == "9":
+    elif choice == "10":
         print("Goodbye.")
         break
 
