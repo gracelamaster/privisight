@@ -11,32 +11,32 @@ def get_connection():
     return sqlite3.connect(DB_PATH)
 
 
-def view_people():
-    conn = get_connection()
-    cursor = conn.cursor()
+# def view_people():
+#     conn = get_connection()
+#     cursor = conn.cursor()
 
-    cursor.execute("""
-    SELECT *
-    FROM People
-    """)
+#     cursor.execute("""
+#     SELECT *
+#     FROM People
+#     """)
 
-    rows = cursor.fetchall()
+#     rows = cursor.fetchall()
 
-    print("\nPEOPLE")
-    print("-----------------------------")
+#     print("\nPEOPLE")
+#     print("-----------------------------")
 
-    if not rows:
-        print("No people found.")
+#     if not rows:
+#         print("No people found.")
 
-    for row in rows:
-        print(row)
+#     for row in rows:
+#         print(row)
 
-    conn.close()
+#     conn.close()
 
 
 def add_person():
 
-    print("\nENROLL PERSON")
+    print("\nADD PERSON")
     print("---------------------")
 
     name = input(
@@ -199,19 +199,20 @@ def manage_people():
         rows = cursor.fetchall()
 
         for row in rows:
-            print(
-                f"ID: {row[0]}  Name: {row[1]}"
-            )
-
-        print("\n1. Rename Person")
-        print("2. Delete Person")
-        print("3. Back")
+            print(row)
+        print("1. Add Person")
+        print("2. Rename Person")
+        print("3. Delete Person")
+        print("4. Back")
 
         choice = input(
             "\nSelection: "
         )
-
         if choice == "1":
+
+            add_person()
+
+        elif choice == "2":
 
             person_id = input(
                 "Person ID: "
@@ -234,7 +235,7 @@ def manage_people():
 
             print("Updated.")
 
-        elif choice == "2":
+        elif choice == "3":
 
             person_id = input(
                 "Person ID: "
@@ -266,7 +267,7 @@ def manage_people():
 
                 print("Deleted.")
 
-        elif choice == "3":
+        elif choice == "4":
 
             break
 
@@ -411,69 +412,7 @@ def system_status():
             )
 
     conn.close()
-def enroll_person():
 
-    import pickle
-    import face_recognition
-
-    name = input("\nEnter person's name: ").strip()
-
-    if not name:
-        print("Name cannot be empty.")
-        return
-
-    image_path = input(
-        "Enter image path (e.g. known_faces/rachel.jpg): "
-    ).strip()
-
-    if not os.path.exists(image_path):
-        print("Image not found.")
-        return
-
-    conn = get_connection()
-    cursor = conn.cursor()
-
-    image = face_recognition.load_image_file(
-        image_path
-    )
-
-    encodings = face_recognition.face_encodings(
-        image
-    )
-
-    if len(encodings) == 0:
-        print("No face found in image.")
-        conn.close()
-        return
-
-    cursor.execute(
-        """
-        INSERT INTO People (Name)
-        VALUES (?)
-        """,
-        (name,)
-    )
-
-    person_id = cursor.lastrowid
-
-    cursor.execute(
-        """
-        INSERT INTO FaceEncodings
-        (PersonID, EncodingData)
-        VALUES (?, ?)
-        """,
-        (
-            person_id,
-            pickle.dumps(encodings[0])
-        )
-    )
-
-    conn.commit()
-    conn.close()
-
-    print()
-    print(f"{name} enrolled successfully.")
-    print(f"PersonID = {person_id}")
 
 while True:
 
@@ -481,44 +420,36 @@ while True:
     print("    PRIVISIGHT DASHBOARD")
     print("============================")
 
-    print("1. View People")
-    print("2. Add Person")
-    print("3. Manage People")
-    print("4. Enroll Person")
-    print("5. View Face Encodings")
-    print("6. View Detections")
-    print("7. View Events")
-    print("8. Review Unknown Faces")
-    print("9. System Status")
-    print("10. Exit")
+    print("1. Manage People")
+    print("2. View Face Encodings")
+    print("3. View Detections")
+    print("4. View Events")
+    print("5. Review Unknown Faces")
+    print("6. System Status")
+    print("7. Exit")
 
     choice = input("\nSelection: ")
 
+
     if choice == "1":
-        view_people()
+        manage_people()
 
     elif choice == "2":
-        add_person()
-    elif choice == "3":
-        manage_people()
-    elif choice == "4":
-        enroll_person()
-    elif choice == "5":
         view_encodings()
 
-    elif choice == "6":
+    elif choice == "3":
         view_detections()
 
-    elif choice == "7":
+    elif choice == "4":
         view_events()
 
-    elif choice == "8":
+    elif choice == "5":
         review_unknown_faces()
 
-    elif choice == "9":
+    elif choice == "6":
         system_status()
 
-    elif choice == "10":
+    elif choice == "7":
         print("Goodbye.")
         break
 
