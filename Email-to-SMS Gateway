@@ -1,0 +1,214 @@
+\\privisight@gmail.com
+\\Madhatter@123
+
+Code snippet
+SMTP_SENDER_EMAIL="privisight@gmail.com"
+SMTP_APP_PASSWORD="xtwabrhawuarpqp"
+ALERT_RECIPIENT_GATEWAY="1234567890@txt.att.net depending"
+(Replace 1234567890@txt.att.net with your actual 10-digit number and your mobile carrier domain, such as @vtext.com for Verizon or @tmomail.net for T-Mobile).
+
+Here is the complete, self-contained implementation combining your asynchronous architecture (`aiosmtplib` and `EmailMessage`) with MMS attachment handling, environment variable loading, and carrier gateway routing.
+
+---
+
+### 1. Prerequisites & Environment Setup
+
+Install the required packages in your virtual environment:
+
+```bash
+pip install aiosmtplib python-dotenv
+
+```
+
+Create or update your `.env` file in the project root:
+
+```env
+SMTP_SENDER_EMAIL="privisight@gmail.com"
+SMTP_APP_PASSWORD="xtwabrhawuarpqp"
+ALERT_RECIPIENT_PHONE="1234567890"
+ALERT_CARRIER="att"
+
+```
+
+> **Note:** The `ALERT_CARRIER` setting should match one of the keys in the dictionary below (e.g., `att`, `verizon`, `tmobile`, `cricket`, `boost`, `uscellular`, or `googlefi`). Ensure your 16-character Google App Password contains no spaces.
+
+---
+
+### 2. Full Code (`send_mms_alert.py`)
+
+```python
+# -*- coding: utf-8 -*-
+import asyncio
+import os
+import mimetypes
+import logging
+from email.message import EmailMessage
+from typing import Optional, Union
+import aiosmtplib
+from dotenv import load_dotenv
+
+# Configure logging
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s [%(levelname)s] %(message)s"
+)
+logger = logging.getLogger("privisight_mms")
+
+# Load credentials from .env file
+load_dotenv()
+
+HOST = "smtp.gmail.com"
+PORT = 587
+
+# MMS Gateway Mapping for USA Carriers
+MMS_CARRIER_MAP = {
+    "verizon": "vzwpix.com",
+    "att": "mms.att.net",
+    "tmobile": "tmomail.net",
+    "cricket": "mms.cricketwireless.net",
+    "boost": "myboostmobile.com",
+    "uscellular": "mms.uscc.net",
+    "googlefi": "msg.fi.google.com",
+}
+
+
+async def send_mms(
+    recipient_num: Union[str, int],
+    carrier: str,
+    subject: str,
+    body_text: str,
+    media_path: Optional[str] = None,
+    sender_email: Optional[str] = None,
+    app_password: Optional[str] = None,
+) -> bool:
+    """
+    Sends an MMS text message with an optional image or video attachment
+    via an email-to-MMS carrier gateway.
+    """
+    sender = sender_email or os.getenv("SMTP_SENDER_EMAIL")
+    password = app_password or os.getenv("SMTP_APP_PASSWORD")
+
+    if not sender or not password:
+        logger.error("Missing SMTP credentials. Check your .env file or function arguments.")
+        return False
+
+    carrier_key = carrier.strip().lower()
+    if carrier_key not in MMS_CARRIER_MAP:
+        logger.error(
+            f"Unsupported carrier '{carrier}'. Must be one of: {list(MMS_CARRIER_MAP.keys())}"
+        )
+        return False
+
+    # Format destination gateway address (e.g., 9035550199@mms.att.net)
+    clean_number = "".join(filter(str.isdigit, str(recipient_num)))
+    if len(clean_number) == 11 and clean_number.startswith("1"):
+        clean_number = clean_number[1:]  # Normalize to 10 digits
+    recipient_gateway = f"{clean_number}@{MMS_CARRIER_MAP[carrier_key]}"
+
+    # Build the EmailMessage structure
+    message = EmailMessage()
+    message["From"] = sender
+    message["To"] = recipient_gateway
+    message["Subject"] = subject
+    message.set_content(body_text)
+
+    # Process and attach media if provided
+    if media_path:
+        if not os.path.exists(media_path):
+            logger.error(f"Attachment file not found: {media_path}")
+            return False
+
+        # File size validation (Gateways silently drop attachments > 1MB)
+        file_size_bytes = os.path.getsize(media_path)
+        file_size_mb = file_size_bytes / (1024 * 1024)
+        if file_size_mb > 1.0:
+            logger.warning(
+                f"Attachment '{media_path}' is {file_size_mb:.2f} MB. "
+                "Carrier MMS gateways typically drop or reject messages exceeding 1 MB."
+            )
+
+        # Detect MIME type (e.g., image/jpeg, image/png, video/mp4)
+        ctype, encoding = mimetypes.guess_type(media_path)
+        if ctype is None or encoding is not None:
+            ctype = "application/octet-stream"
+        maintype, subtype = ctype.split("/", 1)
+
+        with open(media_path, "rb") as f:
+            media_data = f.read()
+
+        filename = os.path.basename(media_path)
+        message.add_attachment(
+            media_data,
+            maintype=maintype,
+            subtype=subtype,
+            filename=filename
+        )
+        logger.info(f"Attached {filename} ({maintype}/{subtype}, {file_size_mb:.2f} MB)")
+
+    # Dispatch over STARTTLS
+    try:
+        logger.info(f"Connecting to {HOST}:{PORT}...")
+        response = await aiosmtplib.send(
+            message,
+            hostname=HOST,
+            port=PORT,
+            username=sender,
+            password=password,
+            start_tls=True,
+            timeout=20,
+        )
+        logger.info(f"MMS delivered to gateway {recipient_gateway}. Server response: {response[1]}")
+        return True
+    except aiosmtplib.SMTPAuthenticationError:
+        logger.error("Authentication failed. Verify your email and Google App Password.")
+        return False
+    except aiosmtplib.SMTPException as exc:
+        logger.error(f"SMTP error during dispatch: {exc}")
+        return False
+    except Exception as exc:
+        logger.error(f"Unexpected error: {exc}")
+        return False
+
+
+# ================= Execution & Verification =================
+if __name__ == "__main__":
+    target_phone = os.getenv("ALERT_RECIPIENT_PHONE", "1234567890")
+    target_carrier = os.getenv("ALERT_CARRIER", "att")
+    
+    # Path to test media (can be a .jpg, .png, or small .mp4 clip under 1MB)
+    test_media = "captures/stranger_test.jpg"
+
+    alert_subject = "PRIVISIGHT ALERT"
+    alert_body = "Stranger detected at front entryway. Verification snapshot attached."
+
+    # If the file doesn't exist yet, run as text-only test
+    media_to_send = test_media if os.path.exists(test_media) else None
+    if not media_to_send:
+        logger.info(f"No test file found at '{test_media}'. Sending text-only test message.")
+
+    coroutine = send_mms(
+        recipient_num=target_phone,
+        carrier=target_carrier,
+        subject=alert_subject,
+        body_text=alert_body,
+        media_path=media_to_send,
+    )
+
+    success = asyncio.run(coroutine)
+    print("Execution Finished. Success:", success)
+
+```
+
+---
+
+### 3. Key Operating Rules for Video and Images
+
+1. **Images (`.jpg`, `.png`):**
+* Keep resolution around `640x480` or `1280x720` with standard JPEG quality (around 75–80%).
+* Resulting files will be between **70 KB and 250 KB**, which delivers across carriers reliably in 3–8 seconds.
+
+
+2. **Video (`.mp4`):**
+* The video file **must be under 1 MB**.
+* Use H.264 video encoding. A 3- to 4-second clip scaled down to `320x240` or `480x360` at 15 fps will fit within 700–900 KB.
+* If a clip exceeds 1 MB, carrier gateways (such as AT&T's `mms.att.net` and Verizon's `vzwpix.com`) drop the payload silently without an error report.
