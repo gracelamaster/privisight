@@ -1,0 +1,124 @@
+Same deal as the rolling buffer
+
+
+"""
+event_manager.py
+
+Privisight Snapshot Event Manager
+
+Responsible for:
+- Selecting best event image
+- Saving JPEG
+- Logging event to SQLite
+"""
+
+from pathlib import Path
+from datetime import datetime
+import sqlite3
+
+
+class EventManager:
+
+    def __init__(
+        self,
+        snapshot_buffer,
+        snapshot_directory="snapshots",
+        database_file="privisight.db"
+    ):
+
+        self.snapshot_buffer = snapshot_buffer
+
+        self.snapshot_directory = Path(
+            snapshot_directory
+        )
+
+        self.snapshot_directory.mkdir(
+            parents=True,
+            exist_ok=True
+        )
+
+        self.database_file = database_file
+
+        self.initialize_database()
+
+    def initialize_database(self):
+
+        conn = sqlite3.connect(
+            self.database_file
+        )
+
+        cursor = conn.cursor()
+
+        cursor.execute("""
+        CREATE TABLE IF NOT EXISTS events (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            event_time TEXT,
+            snapshot_path TEXT,
+            alert_sent INTEGER
+        )
+        """)
+
+        conn.commit()
+        conn.close()
+
+    def create_event(self) -> str:
+
+        best_frame = (
+            self.snapshot_buffer.get_best_frame()
+        )
+
+        if best_frame is None:
+            raise ValueError(
+                "No frames available in buffer."
+            )
+
+        timestamp = datetime.utcnow()
+
+        filename = (
+            f"event_{timestamp:%Y%m%d_%H%M%S}.jpg"
+        )
+
+        filepath = (
+            self.snapshot_directory / filename
+        )
+
+        with open(filepath, "wb") as image_file:
+            image_file.write(
+                best_frame.image_bytes
+            )
+
+        self.log_event(
+            str(filepath)
+        )
+
+        return str(filepath)
+
+    def log_event(
+        self,
+        snapshot_path: str
+    ) -> None:
+
+        conn = sqlite3.connect(
+            self.database_file
+        )
+
+        cursor = conn.cursor()
+
+        cursor.execute(
+            """
+            INSERT INTO events (
+                event_time,
+                snapshot_path,
+                alert_sent
+            )
+            VALUES (?, ?, ?)
+            """,
+            (
+                datetime.utcnow().isoformat(),
+                snapshot_path,
+                1
+            )
+        )
+
+        conn.commit()
+        conn.close()
