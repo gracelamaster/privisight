@@ -10,7 +10,7 @@ ALERT_RECIPIENT_PHONES="9403990826,9035217910,9035210416,9039446780,4696679945"
 
 # Matching comma-separated list of carrier keys (one per phone number)
 # Options: att, verizon, tmobile, cricket, boost, uscellular, googlefi
-ALERT_RECIPIENT_CARRIERS="att,att,cricket,tmobile,".
+ALERT_RECIPIENT_CARRIERS="att,att,cricket,tmobile,tmobile".
 
 Here is the complete, self-contained implementation combining your asynchronous architecture (`aiosmtplib` and `EmailMessage`) with MMS attachment handling, environment variable loading, and carrier gateway routing.
 
