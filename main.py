@@ -20,3 +20,26 @@ def main():
 
 if __name__ == "__main__":
     main()
+
+#Part of Email-to-MMS Gateway#
+import asyncio
+import cv2
+from alerts import broadcast_alert
+
+async def handle_security_event(frame, detected_name, confidence):
+    if detected_name == "Unknown":
+        snapshot_path = "captures/stranger_latest.jpg"
+        cv2.imwrite(snapshot_path, frame)
+
+        # Broadcasts text + photo to every number in ALERT_RECIPIENT_PHONES
+        await broadcast_alert(
+            subject="PRIVISIGHT ALERT",
+            message_body=f"Stranger detected! Confidence: {confidence}%.",
+            image_path=snapshot_path
+        )
+    else:
+        # Broadcasts text-only to every number in ALERT_RECIPIENT_PHONES
+        await broadcast_alert(
+            subject="PRIVISIGHT NOTICE",
+            message_body=f"Known user verified: {detected_name} ({confidence}%)."
+        )
