@@ -15,7 +15,7 @@ ALERT_RECIPIENT_CARRIERS="att,att,cricket,tmobile,tmobile"
 Here is the complete, self-contained implementation combining your asynchronous architecture (`aiosmtplib` and `EmailMessage`) with MMS attachment handling, environment variable loading, and carrier gateway routing.
 
 ---
-
+#LINES 19-213 SHOULD BE IN THE alerts.py FILE#
 # -*- coding: utf-8 -*-
 import asyncio
 import os
@@ -212,6 +212,7 @@ if __name__ == "__main__":
 
     asyncio.run(run_tests())
 
+#LINES 216-236 SHOULD BE IN THE main.py FILE#
 import asyncio
 import cv2
 from alerts import broadcast_alert
