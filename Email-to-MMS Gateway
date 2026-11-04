@@ -1,6 +1,7 @@
 \\privisight@gmail.com
 \\Madhatter@123
 
+#LINES 5-14 SHOULD BE IN THE ENV FILE#
 # Gmail SMTP Configuration
 SMTP_SENDER_EMAIL="privisight@gmail.com"
 SMTP_APP_PASSWORD="xtwabrhawuarpqp"
