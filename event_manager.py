@@ -19,7 +19,7 @@ class EventManager:
             exist_ok=True
         )
 
-def create_event(
+    def create_event(
         self,
         motion_score
     ):
