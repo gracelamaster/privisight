@@ -1,15 +1,12 @@
+# detector.py
 
-"""
-detector.py
+# Simple motion detector for Privisight.
 
-Simple motion detector for Privisight.
-
-Features:
-- Motion detection
-- Rolling snapshot buffer
-- Event image creation
-- Alert cooldown protection
-"""
+# Features:
+# - Motion detection
+# - Rolling snapshot buffer
+# - Event image creation
+# - Alert cooldown protection
 
 import cv2
 
@@ -45,11 +42,12 @@ ret, previous_frame = camera.read()
 
 if not ret:
     raise RuntimeError(
-        "Unable to access camera."
+        # Unable to access camera.
     )
 
 
 # Last alert timestamp
+
 last_alert = datetime.min
 
 
@@ -97,7 +95,7 @@ while True:
     )
 
     success, encoded = cv2.imencode(
-        ".jpg",
+        #.jpg
         frame
     )
 
@@ -144,17 +142,6 @@ while True:
             f"[EVENT] Snapshot Saved: "
             f"{image_path}"
         )
-
-        # -------------------------------------------------
-        # Future Workflow
-        #
-        # recognize_face(image_path)
-        # ↓
-        # create_detection()
-        # ↓
-        # send_event_alert()
-        #
-        # -------------------------------------------------
 
         last_alert = now
 
