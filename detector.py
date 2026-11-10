@@ -49,6 +49,7 @@ if not ret:
         "Unable to access camera."
     )
 
+
 # Last alert timestamp
 last_alert = datetime.min
 
@@ -74,10 +75,27 @@ while True:
         cv2.COLOR_BGR2GRAY
     )
 
-    difference = cv2.GaussianBlur(difference,(21,21),0)
-    thresh = cv2.threshold(difference,25,255,cv2.THRESH_BINARY)
+    difference = cv2.absdiff(
+        gray_previous,
+        gray_current
+    )
 
-    motion_score = cv2.countNonZero(thresh)
+    difference = cv2.GaussianBlur(
+        difference,
+        (21, 21),
+        0
+    )
+
+    _, thresh = cv2.threshold(
+        difference,
+        25,
+        255,
+        cv2.THRESH_BINARY
+    )
+
+    motion_score = cv2.countNonZero(
+        thresh
+    )
 
     success, encoded = cv2.imencode(
         ".jpg",
@@ -91,7 +109,6 @@ while True:
             motion_score
         )
 
-    # Current time
     now = datetime.utcnow()
 
     cooldown_expired = (
@@ -104,15 +121,19 @@ while True:
         motion_score > EVENT_THRESHOLD
         and cooldown_expired
     ):
-        # Create an image event
+
         event_id, image_path = (
-        event_manager.create_event(
-        motion_score
+            event_manager.create_event(
+                motion_score
+            )
         )
-)
 
         print(
-            f"[EVENT] Motion Detected"
+            "\n[EVENT] Motion Detected"
+        )
+
+        print(
+            f"[EVENT] ID: {event_id}"
         )
 
         print(
@@ -124,6 +145,18 @@ while True:
             f"[EVENT] Snapshot Saved: "
             f"{image_path}"
         )
+
+        # -------------------------------------------------
+        # Future Workflow
+        #
+        # recognize_face(image_path)
+        # ↓
+        # create_detection()
+        # ↓
+        # send_event_alert()
+        #
+        # -------------------------------------------------
+
         last_alert = now
 
         buffer.clear()
