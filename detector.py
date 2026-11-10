@@ -95,7 +95,7 @@ while True:
     )
 
     success, encoded = cv2.imencode(
-        #.jpg
+        ".jpg",
         frame
     )
 
