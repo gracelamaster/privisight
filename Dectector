@@ -74,14 +74,10 @@ while True:
         cv2.COLOR_BGR2GRAY
     )
 
-    difference = cv2.absdiff(
-        gray_previous,
-        gray_current
-    )
+    difference = cv2.GaussianBlur(difference,(21,21),0)
+    thresh = cv2.threshold(difference,25,255,cv2.THRESH_BINARY)
 
-    motion_score = cv2.countNonZero(
-        difference
-    )
+    motion_score = cv2.countNonZero(thresh)
 
     success, encoded = cv2.imencode(
         ".jpg",
@@ -108,10 +104,12 @@ while True:
         motion_score > EVENT_THRESHOLD
         and cooldown_expired
     ):
-
-        image_path = (
-            event_manager.create_event()
+        # Create an image event
+        event_id, image_path = (
+        event_manager.create_event(
+        motion_score
         )
+)
 
         print(
             f"[EVENT] Motion Detected"
@@ -126,19 +124,8 @@ while True:
             f"[EVENT] Snapshot Saved: "
             f"{image_path}"
         )
-
-        # Future MMS call goes here
-        #
-        # mms.send_alert(
-        #     phone_number=phone,
-        #     carrier=carrier,
-        #     image_path=image_path,
-        #     message="🚨 Motion detected"
-        # )
-
         last_alert = now
 
-        # Optional: Clear old frames after event
         buffer.clear()
 
     previous_frame = frame

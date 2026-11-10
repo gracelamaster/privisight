@@ -180,6 +180,95 @@ def add_person():
         f"PersonID = {person_id}"
     )
 
+def view_event():
+
+    event_id = input(
+        "Event ID: "
+    )
+
+    conn = get_connection()
+    cursor = conn.cursor()
+
+    cursor.execute(
+        """
+        SELECT
+            EventID,
+            Timestamp,
+            ImagePath,
+            MotionScore,
+            Reviewed
+        FROM Events
+        WHERE EventID = ?
+        """,
+        (event_id,)
+    )
+
+    event = cursor.fetchone()
+
+    if not event:
+
+        print("Event not found.")
+
+        conn.close()
+
+        return
+
+    cursor.execute(
+        """
+        SELECT
+            People.Name
+        FROM Detections
+        JOIN People
+        ON Detections.PersonID = People.PersonID
+        WHERE Detections.EventID = ?
+        """,
+        (event_id,)
+    )
+
+    people = cursor.fetchall()
+
+    print("\n===================")
+    print(f"EVENT {event[0]}")
+    print("===================")
+
+    print(
+        f"Timestamp: {event[1]}"
+    )
+
+    print(
+        f"Image Path: {event[2]}"
+    )
+
+    print(
+        f"Motion Score: {event[3]}"
+    )
+
+    print(
+        f"Reviewed: {event[4]}"
+    )
+
+    print(
+        f"Faces Detected: {len(people)}"
+    )
+
+    print(
+        "\nPeople Detected:"
+    )
+
+    if not people:
+
+        print("Unknown")
+
+    else:
+
+        for person in people:
+
+            print(
+                f"- {person[0]}"
+            )
+
+    conn.close()
+
 def manage_people():
 
     conn = get_connection()
@@ -273,108 +362,81 @@ def manage_people():
 
     conn.close()
 
-def view_encodings():
-    conn = get_connection()
-    cursor = conn.cursor()
+def manage_events():
 
-    cursor.execute("""
-    SELECT *
-    FROM FaceEncodings
-    """)
-
-    rows = cursor.fetchall()
-
-    print("\nENCODINGS")
-    print("-----------------------------")
-
-    print(f"Rows: {len(rows)}")
-
-    for row in rows:
-        print(
-            f"EncodingID={row[0]}  PersonID={row[1]}"
-        )
-
-    conn.close()
-
-
-def view_detections():
-    conn = get_connection()
-    cursor = conn.cursor()
-
-    cursor.execute("""
-    SELECT *
-    FROM Detections
-    """)
-
-    rows = cursor.fetchall()
-
-    print("\nDETECTIONS")
-    print("-----------------------------")
-
-    if len(rows) == 0:
-        print("No detections found.")
-
-    for row in rows:
-        print(row)
-
-    conn.close()
-
-
-def view_events():
     conn = get_connection()
     cursor = conn.cursor()
 
     try:
 
-        cursor.execute("""
-        SELECT *
-        FROM Events
-        """)
+        while True:
 
-        rows = cursor.fetchall()
+            print("\nMANAGE EVENTS")
+            print("-----------------------------")
 
-        print("\nEVENTS")
-        print("-----------------------------")
+            cursor.execute("""
+            SELECT *
+            FROM Events
+            """)
 
-        if len(rows) == 0:
-            print("No events found.")
+            rows = cursor.fetchall()
 
-        for row in rows:
-            print(row)
+            if len(rows) == 0:
+                print("No events found.")
+            else:
+                for row in rows:
+                    print(row)
+
+            print("\n1. View Event")
+            print("2. Delete Event")
+            print("3. Back")
+
+            choice = input("\nSelection: ")
+
+            if choice == "1":
+
+                view_event()
+
+            elif choice == "2":
+
+                event_id = input(
+                    "Event ID: "
+                )
+
+                confirm = input(
+                    f"Delete EventID {event_id}? (y/n): "
+                )
+
+                if confirm.lower() == "y":
+
+                    cursor.execute(
+                        """
+                        DELETE FROM Events
+                        WHERE EventID = ?
+                        """,
+                        (event_id,)
+                    )
+
+                    conn.commit()
+
+                    print("Event deleted.")
+
+            elif choice == "3":
+
+                break
+
+            else:
+
+                print("Invalid selection.")
 
     except Exception as e:
 
         print("Error:")
         print(e)
 
-    conn.close()
+    finally:
 
-
-def review_unknown_faces():
-
-    folder = "unknown_faces"
-
-    print("\nUNKNOWN FACES")
-    print("-----------------------------")
-
-    if not os.path.exists(folder):
-
-        print(
-            "unknown_faces folder not found."
-        )
-
-        return
-
-    faces = os.listdir(folder)
-
-    if not faces:
-
-        print("No unknown faces found.")
-
-        return
-
-    for face in faces:
-        print(face)
+        conn.close()
 
 
 def system_status():
@@ -421,12 +483,9 @@ while True:
     print("============================")
 
     print("1. Manage People")
-    print("2. View Face Encodings")
-    print("3. View Detections")
-    print("4. View Events")
-    print("5. Review Unknown Faces")
-    print("6. System Status")
-    print("7. Exit")
+    print("2. Manage Events")
+    print("3. System Status")
+    print("4. Exit")
 
     choice = input("\nSelection: ")
 
@@ -435,21 +494,12 @@ while True:
         manage_people()
 
     elif choice == "2":
-        view_encodings()
+        manage_events();
 
     elif choice == "3":
-        view_detections()
-
-    elif choice == "4":
-        view_events()
-
-    elif choice == "5":
-        review_unknown_faces()
-
-    elif choice == "6":
         system_status()
 
-    elif choice == "7":
+    elif choice == "4":
         print("Goodbye.")
         break
 

@@ -1,7 +1,16 @@
 import sqlite3
 import os
 
-DB_PATH = os.path.join("data", "faces.db")
+DB_PATH = os.path.join(
+    "data",
+    "faces.db"
+)
+
+def get_connection():
+
+    return sqlite3.connect(
+        DB_PATH
+    )
 
 
 def init_db():
@@ -21,7 +30,47 @@ def init_db():
     conn.commit()
     conn.close()
 
+def create_tables():
 
+    conn = get_connection()
+
+    cursor = conn.cursor()
+
+    cursor.execute("""
+    CREATE TABLE IF NOT EXISTS Events (
+
+        EventID INTEGER PRIMARY KEY AUTOINCREMENT,
+
+        Timestamp DATETIME
+            DEFAULT CURRENT_TIMESTAMP,
+
+        ImagePath TEXT,
+
+        MotionScore INTEGER,
+
+        Reviewed INTEGER
+            DEFAULT 0
+    )
+    """)
+
+    cursor.execute("""
+    CREATE TABLE IF NOT EXISTS Detections (
+
+        DetectionID INTEGER
+            PRIMARY KEY AUTOINCREMENT,
+
+        EventID INTEGER,
+
+        PersonID INTEGER,
+
+        Confidence REAL
+    )
+    """)
+
+    conn.commit()
+
+    conn.close()
+    
 def add_detection(filename, faces_found):
     conn = sqlite3.connect(DB_PATH)
 
