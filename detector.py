@@ -1,4 +1,3 @@
-The file is suppossed to manage the actual dectection portion of the camera and registering it as an event, I had copilot add in a cooldown as well so the systems not constantly flagged when someone is actually standing there 
 
 """
 detector.py
