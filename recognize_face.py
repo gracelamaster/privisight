@@ -1,61 +1,103 @@
 import sqlite3
 import pickle
+
 import face_recognition
-import cv2
+
 
 DB_PATH = "data/faces.db"
 
-conn = sqlite3.connect(DB_PATH)
-cursor = conn.cursor()
 
-cursor.execute("""
-SELECT PersonID, EncodingData
-FROM FaceEncodings
-""")
+def recognize_face(
+    image_path
+):
 
-known_encodings = []
-known_ids = []
-
-for row in cursor.fetchall():
-    person_id = row[0]
-    encoding = pickle.loads(row[1])
-
-    known_ids.append(person_id)
-    known_encodings.append(encoding)
-
-conn.close()
-
-cap = cv2.VideoCapture(0)
-
-ret, frame = cap.read()
-
-if not ret:
-    print("Camera capture failed")
-    exit()
-
-rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
-
-faces = face_recognition.face_encodings(rgb)
-
-print("Faces Found:", len(faces))
-
-for face in faces:
-
-    matches = face_recognition.compare_faces(
-        known_encodings,
-        face
+    conn = sqlite3.connect(
+        DB_PATH
     )
 
-    if True in matches:
+    cursor = conn.cursor()
 
-        index = matches.index(True)
+    cursor.execute("""
+    SELECT
+        PersonID,
+        EncodingData
+    FROM FaceEncodings
+    """)
 
-        print(
-            "Match Found:",
-            known_ids[index]
+    known_encodings = []
+    known_ids = []
+
+    for row in cursor.fetchall():
+
+        known_ids.append(
+            row[0]
         )
 
-    else:
-        print("Unknown Person")
+        known_encodings.append(
+            pickle.loads(
+                row[1]
+            )
+        )
 
-cap.release()
+    conn.close()
+
+    image = face_recognition.load_image_file(
+        image_path
+    )
+
+    encodings = (
+        face_recognition.face_encodings(
+            image
+        )
+    )
+
+    if len(encodings) == 0:
+
+        return None
+
+    target_encoding = (
+        encodings[0]
+    )
+
+    matches = (
+        face_recognition.compare_faces(
+            known_encodings,
+            target_encoding
+        )
+    )
+
+    if True not in matches:
+
+        return None
+
+    match_index = (
+        matches.index(True)
+    )
+
+    person_id = (
+        known_ids[match_index]
+    )
+
+    conn = sqlite3.connect(
+        DB_PATH
+    )
+
+    cursor = conn.cursor()
+
+    cursor.execute(
+        """
+        SELECT Name
+        FROM People
+        WHERE PersonID = ?
+        """,
+        (person_id,)
+    )
+
+    row = cursor.fetchone()
+
+    conn.close()
+
+    return {
+        "person_id": person_id,
+        "name": row[0]
+    }

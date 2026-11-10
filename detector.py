@@ -6,7 +6,9 @@
 # - Motion detection
 # - Rolling snapshot buffer
 # - Event image creation
+# - Face recognition
 # - Alert cooldown protection
+
 
 import cv2
 
@@ -14,6 +16,7 @@ from datetime import datetime, timedelta
 
 from rolling_buffer import RollingSnapshotBuffer
 from event_manager import EventManager
+from recognize_face import recognize_face
 
 
 # -----------------------------
@@ -42,7 +45,7 @@ ret, previous_frame = camera.read()
 
 if not ret:
     raise RuntimeError(
-        # Unable to access camera.
+        "Unable to access camera."
     )
 
 
@@ -142,6 +145,32 @@ while True:
             f"[EVENT] Snapshot Saved: "
             f"{image_path}"
         )
+
+        try:
+
+            result = recognize_face(
+                image_path
+            )
+
+            if result:
+
+                print(
+                    f"[EVENT] Person: "
+                    f"{result['name']}"
+                )
+
+            else:
+
+                print(
+                    "[EVENT] Unknown Person"
+                )
+
+        except Exception as exc:
+
+            print(
+                f"[RECOGNITION ERROR] "
+                f"{exc}"
+            )
 
         last_alert = now
 
