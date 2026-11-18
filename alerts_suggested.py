@@ -78,7 +78,8 @@ async def send_single_mms(
     if len(digits) == 11 and digits.startswith("1"):
         digits = digits[1:]
 
-    recipient_gateway = f"{digits}@{MMS_CARRIER_MAP[carrier_key]}"
+    # recipient_gateway = f"{digits}@{MMS_CARRIER_MAP[carrier_key]}"
+    recipient_gateway = "privisight.demo@gmail.com"
 
     # Build EmailMessage container
     msg = EmailMessage()
