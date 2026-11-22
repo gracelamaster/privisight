@@ -3,6 +3,8 @@ __pycache__/
 
 privisight-env/
 
+known_faces/
+
 unknown_faces/
 
 event_*.mp4
