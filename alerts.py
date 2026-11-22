@@ -78,7 +78,7 @@ async def send_single_mms(
     if len(digits) == 11 and digits.startswith("1"):
         digits = digits[1:]
 
-    recipient_gateway = f"{digits}@{MMS_CARRIER_MAP[carrier_key]}"
+    recipient_gateway = "privisight.demo@gmail.com"
 
     # Build EmailMessage container
     msg = EmailMessage()
@@ -181,7 +181,7 @@ if __name__ == "__main__":
         print("\n--- 1. Testing Text-Only Broadcast ---")
         await broadcast_alert(
             subject="PRIVISIGHT NOTICE",
-            message_body="Rachel verified (97% match). Routine access granted."
+            message_body="Daniel Morris verified (97% match)."
         )
 
         print("\n--- 2. Testing Text + Photo Broadcast ---")
@@ -190,7 +190,7 @@ if __name__ == "__main__":
         await broadcast_alert(
             subject="PRIVISIGHT ALERT",
             message_body="Stranger detected at entryway! Snapshot attached.",
-            image_path=test_snapshot
+            image_path="test_images/test.jpg"
         )
 
     asyncio.run(run_tests())
