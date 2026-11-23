@@ -7,7 +7,7 @@ from email.message import EmailMessage
 from typing import Optional, List, Tuple
 import aiosmtplib
 from dotenv import load_dotenv
-from dashboard_mobile import build_main_menu
+
 # Load variables from .env file
 load_dotenv()
 
@@ -179,8 +179,8 @@ if __name__ == "__main__":
     async def run_tests():
         print("\n--- 1. Testing Text-Only Broadcast ---")
         await broadcast_alert(
-            subject="PRIVISIGHT DASHBOARD",
-            message_body=build_main_menu()
+            subject="PRIVISIGHT TEST ALERT",
+            message_body="Daneil Morris detected. (98% match) at entryway."
         )
 
         print("\n--- 2. Testing Text + Photo Broadcast ---")
