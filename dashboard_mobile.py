@@ -367,6 +367,10 @@ def get_latest_command():
 
     sender = msg["From"]
 
+    print(
+        f"\nSENDER: {sender}"
+    )
+
     body = ""
 
     if msg.is_multipart():
@@ -383,7 +387,9 @@ def get_latest_command():
                     .get_payload(
                         decode=True
                     )
-                    .decode()
+                    .decode(
+                        errors="ignore"
+                    )
                 )
 
                 break
@@ -395,13 +401,32 @@ def get_latest_command():
             .get_payload(
                 decode=True
             )
-            .decode()
+            .decode(
+                errors="ignore"
+            )
         )
+
+    print(
+        "\nEMAIL RECEIVED:"
+    )
+
+    print(
+        repr(body)
+    )
 
     mail.logout()
 
-    return sender, body
+    command = (
+        body.strip()
+        .splitlines()[0]
+        .strip()
+    )
 
+    print(
+        f"\nCOMMAND: {command}"
+    )
+
+    return sender, command
 
 async def send_menu(
     body
@@ -440,9 +465,21 @@ def run_mobile_dashboard():
 
         if command:
 
+            print(
+                f"\nCOMMAND RECEIVED: {command}"
+            )
+
             response = process_email(
                 sender,
                 command
+            )
+
+            print(
+                "\nRESPONSE:"
+            )
+
+            print(
+                response
             )
 
             asyncio.run(
@@ -452,8 +489,7 @@ def run_mobile_dashboard():
             )
 
         time.sleep(15)
-
-
+        
 if __name__ == "__main__":
 
     run_mobile_dashboard()
