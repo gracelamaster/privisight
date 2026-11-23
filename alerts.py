@@ -1,5 +1,4 @@
-#LINES 19-213 SHOULD BE IN THE alerts.py FILE#
-# -*- coding: utf-8 -*-
+
 import asyncio
 import os
 import mimetypes
