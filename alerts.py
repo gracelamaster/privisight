@@ -3,9 +3,10 @@ import asyncio
 import os
 import mimetypes
 import logging
+import aiosmtplib
+import cv2
 from email.message import EmailMessage
 from typing import Optional, List, Tuple
-import aiosmtplib
 from dotenv import load_dotenv
 
 # Load variables from .env file
@@ -46,6 +47,33 @@ def get_recipients_from_env() -> List[Tuple[str, str]]:
 
     return list(zip(phones, carriers))
 
+def capture_demo_snapshot():
+
+    cap = cv2.VideoCapture(0)
+
+    ret, frame = cap.read()
+
+    cap.release()
+
+    if not ret:
+
+        return None
+
+    os.makedirs(
+        "captures",
+        exist_ok=True
+    )
+
+    image_path = (
+        "captures/live_demo.jpg"
+    )
+
+    cv2.imwrite(
+        image_path,
+        frame
+    )
+
+    return image_path
 
 async def send_single_mms(
     phone_number: str,
@@ -177,19 +205,20 @@ async def broadcast_alert(
 # ================= Testing & Verification =================
 if __name__ == "__main__":
     async def run_tests():
-        print("\n--- 1. Testing Text-Only Broadcast ---")
-        await broadcast_alert(
-            subject="PRIVISIGHT TEST ALERT",
-            message_body="Daneil Morris detected. (98% match) at entryway."
-        )
+        # print("\n--- Testing Text-Only Broadcast ---")
+        # await broadcast_alert(
+        #     subject="PRIVISIGHT TEST ALERT",
+        #     message_body="Daneil Morris detected. (98% match) at entryway."
+        # )
 
-        print("\n--- 2. Testing Text + Photo Broadcast ---")
+        print("\n--- Testing Text + LIVE Snapshot Broadcast ---")
         # Ensure a test snapshot exists or set image_path to a valid path
-        test_snapshot = "captures/stranger_sample.jpg"
+        snapshot = capture_demo_snapshot()
+
         await broadcast_alert(
-            subject="PRIVISIGHT ALERT",
-            message_body="Stranger detected at entryway! Snapshot attached.",
-            image_path="test_images/test.jpg"
+        subject="PRIVISIGHT ALERT",
+        message_body="Stranger detected at entryway! Snapshot attached.",
+        image_path=snapshot
         )
 
     asyncio.run(run_tests())
