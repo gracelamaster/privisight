@@ -6,9 +6,12 @@ import email
 import os
 import time
 import asyncio
+import pickle
+import face_recognition
 
 from dotenv import load_dotenv
 from alerts import broadcast_alert
+from email.utils import parseaddr
 
 load_dotenv()
 
@@ -28,7 +31,604 @@ def get_connection():
         DB_PATH
     )
 
+def add_person_from_latest_event(name):
 
+    name = name.strip()
+
+    if not name:
+
+        return (
+            False,
+            "Person name cannot be blank."
+        )
+
+    conn = get_connection()
+    cursor = conn.cursor()
+
+    try:
+
+        cursor.execute(
+            """
+            SELECT ImagePath
+            FROM Events
+            WHERE ImagePath IS NOT NULL
+              AND ImagePath != ''
+            ORDER BY EventID DESC
+            LIMIT 1
+            """
+        )
+
+        event = cursor.fetchone()
+
+        if not event:
+
+            return (
+                False,
+                "No event snapshot is available. "
+                "Trigger a camera event first."
+            )
+
+        image_path = event[0]
+
+        if not os.path.exists(image_path):
+
+            return (
+                False,
+                f"Snapshot file not found: {image_path}"
+            )
+
+        image = face_recognition.load_image_file(
+            image_path
+        )
+
+        encodings = face_recognition.face_encodings(
+            image
+        )
+
+        if len(encodings) == 0:
+
+            return (
+                False,
+                "No face was detected in the latest "
+                "event snapshot."
+            )
+
+        if len(encodings) > 1:
+
+            return (
+                False,
+                "More than one face was detected in the "
+                "latest event snapshot. Enrollment was "
+                "cancelled to avoid assigning the wrong face."
+            )
+
+        cursor.execute(
+            """
+            SELECT PersonID
+            FROM People
+            WHERE LOWER(Name) = LOWER(?)
+            """,
+            (name,)
+        )
+
+        if cursor.fetchone():
+
+            return (
+                False,
+                f"'{name}' is already enrolled."
+            )
+
+        cursor.execute(
+            """
+            INSERT INTO People (Name)
+            VALUES (?)
+            """,
+            (name,)
+        )
+
+        person_id = cursor.lastrowid
+
+        cursor.execute(
+            """
+            INSERT INTO FaceEncodings
+            (
+                PersonID,
+                EncodingData
+            )
+            VALUES (?, ?)
+            """,
+            (
+                person_id,
+                pickle.dumps(
+                    encodings[0]
+                )
+            )
+        )
+
+        conn.commit()
+
+        return (
+            True,
+            (
+                f"'{name}' was enrolled successfully.\n"
+                f"PersonID: {person_id}\n"
+                f"Reference image: {image_path}"
+            )
+        )
+
+    except Exception as exc:
+
+        conn.rollback()
+
+        return (
+            False,
+            f"Enrollment failed: {exc}"
+        )
+
+    finally:
+
+        conn.close()
+
+def rename_person(person_id, new_name):
+
+    new_name = new_name.strip()
+
+    if not new_name:
+
+        return (
+            False,
+            "The new name cannot be blank."
+        )
+
+    try:
+
+        person_id = int(person_id)
+
+    except ValueError:
+
+        return (
+            False,
+            "PersonID must be a number."
+        )
+
+    conn = get_connection()
+    cursor = conn.cursor()
+
+    try:
+
+        cursor.execute(
+            """
+            SELECT Name
+            FROM People
+            WHERE PersonID = ?
+            """,
+            (person_id,)
+        )
+
+        person = cursor.fetchone()
+
+        if not person:
+
+            return (
+                False,
+                f"PersonID {person_id} was not found."
+            )
+
+        cursor.execute(
+            """
+            SELECT PersonID
+            FROM People
+            WHERE LOWER(Name) = LOWER(?)
+              AND PersonID != ?
+            """,
+            (
+                new_name,
+                person_id
+            )
+        )
+
+        if cursor.fetchone():
+
+            return (
+                False,
+                f"Another person is already named "
+                f"'{new_name}'."
+            )
+
+        old_name = person[0]
+
+        cursor.execute(
+            """
+            UPDATE People
+            SET Name = ?
+            WHERE PersonID = ?
+            """,
+            (
+                new_name,
+                person_id
+            )
+        )
+
+        conn.commit()
+
+        return (
+            True,
+            (
+                f"PersonID {person_id} was renamed.\n"
+                f"Previous name: {old_name}\n"
+                f"New name: {new_name}"
+            )
+        )
+
+    except Exception as exc:
+
+        conn.rollback()
+
+        return (
+            False,
+            f"Rename failed: {exc}"
+        )
+
+    finally:
+
+        conn.close()
+
+
+def delete_person(person_id):
+
+    try:
+
+        person_id = int(
+            person_id.strip()
+        )
+
+    except ValueError:
+
+        return (
+            False,
+            "PersonID must be a number."
+        )
+
+    conn = get_connection()
+    cursor = conn.cursor()
+
+    try:
+
+        cursor.execute(
+            """
+            SELECT Name
+            FROM People
+            WHERE PersonID = ?
+            """,
+            (person_id,)
+        )
+
+        person = cursor.fetchone()
+
+        if not person:
+
+            return (
+                False,
+                f"PersonID {person_id} was not found."
+            )
+
+        person_name = person[0]
+
+        # Remove recognition records associated
+        # with this person before deleting People.
+        cursor.execute(
+            """
+            DELETE FROM FaceEncodings
+            WHERE PersonID = ?
+            """,
+            (person_id,)
+        )
+
+        # Preserve Events, but remove their recognition
+        # links to this deleted person.
+        cursor.execute(
+            """
+            DELETE FROM Detections
+            WHERE PersonID = ?
+            """,
+            (person_id,)
+        )
+
+        cursor.execute(
+            """
+            DELETE FROM People
+            WHERE PersonID = ?
+            """,
+            (person_id,)
+        )
+
+        conn.commit()
+
+        return (
+            True,
+            (
+                f"Person deleted successfully.\n"
+                f"PersonID: {person_id}\n"
+                f"Name: {person_name}"
+            )
+        )
+
+    except Exception as exc:
+
+        conn.rollback()
+
+        return (
+            False,
+            f"Delete failed: {exc}"
+        )
+
+    finally:
+
+        conn.close()
+
+
+def get_event_details(event_id):
+
+    try:
+
+        event_id = int(
+            event_id.strip()
+        )
+
+    except ValueError:
+
+        return (
+            False,
+            "EventID must be a number."
+        )
+
+    conn = get_connection()
+    cursor = conn.cursor()
+
+    try:
+
+        cursor.execute(
+            """
+            SELECT
+                EventID,
+                Timestamp,
+                ImagePath,
+                MotionScore,
+                Reviewed
+            FROM Events
+            WHERE EventID = ?
+            """,
+            (event_id,)
+        )
+
+        event = cursor.fetchone()
+
+        if not event:
+
+            return (
+                False,
+                f"EventID {event_id} was not found."
+            )
+
+        try:
+
+            cursor.execute(
+                """
+                SELECT
+                    People.Name,
+                    Detections.Confidence
+                FROM Detections
+                LEFT JOIN People
+                    ON Detections.PersonID =
+                       People.PersonID
+                WHERE Detections.EventID = ?
+                ORDER BY Detections.DetectionID
+                """,
+                (event_id,)
+            )
+
+            detections = cursor.fetchall()
+
+        except sqlite3.OperationalError:
+
+            # Allows event viewing to continue if the
+            # Detections schema is not fully integrated yet.
+            detections = []
+
+        reviewed_text = (
+            "Yes"
+            if event[4]
+            else "No"
+        )
+
+        message = (
+            f"EVENT {event[0]}\n"
+            f"-----------------\n"
+            f"Timestamp: {event[1]}\n"
+            f"Image: {event[2]}\n"
+            f"Motion Score: {event[3]}\n"
+            f"Reviewed: {reviewed_text}\n"
+            f"Recognized Faces: {len(detections)}\n"
+        )
+
+        if detections:
+
+            message += "\nPeople Detected:\n"
+
+            for name, confidence in detections:
+
+                display_name = (
+                    name
+                    if name
+                    else "Unknown"
+                )
+
+                if confidence is None:
+
+                    message += (
+                        f"- {display_name}\n"
+                    )
+
+                else:
+
+                    message += (
+                        f"- {display_name} "
+                        f"(confidence: "
+                        f"{confidence:.2f})\n"
+                    )
+
+        else:
+
+            message += (
+                "\nPeople Detected:\n"
+                "- No linked recognition records\n"
+            )
+
+        return (
+            True,
+            message
+        )
+
+    except Exception as exc:
+
+        return (
+            False,
+            f"Could not retrieve event: {exc}"
+        )
+
+    finally:
+
+        conn.close()
+
+
+def delete_event(event_id):
+
+    try:
+
+        event_id = int(
+            event_id.strip()
+        )
+
+    except ValueError:
+
+        return (
+            False,
+            "EventID must be a number."
+        )
+
+    conn = get_connection()
+    cursor = conn.cursor()
+
+    try:
+
+        cursor.execute(
+            """
+            SELECT ImagePath
+            FROM Events
+            WHERE EventID = ?
+            """,
+            (event_id,)
+        )
+
+        event = cursor.fetchone()
+
+        if not event:
+
+            return (
+                False,
+                f"EventID {event_id} was not found."
+            )
+
+        image_path = event[0]
+
+        cursor.execute(
+            """
+            DELETE FROM Detections
+            WHERE EventID = ?
+            """,
+            (event_id,)
+        )
+
+        cursor.execute(
+            """
+            DELETE FROM Events
+            WHERE EventID = ?
+            """,
+            (event_id,)
+        )
+
+        conn.commit()
+
+        image_message = (
+            "No snapshot file was associated "
+            "with this event."
+        )
+
+        if image_path:
+
+            resolved_path = image_path
+
+            if not os.path.isabs(
+                resolved_path
+            ):
+
+                resolved_path = os.path.join(
+                    os.path.dirname(
+                        os.path.abspath(__file__)
+                    ),
+                    resolved_path
+                )
+
+            if os.path.exists(
+                resolved_path
+            ):
+
+                try:
+
+                    os.remove(
+                        resolved_path
+                    )
+
+                    image_message = (
+                        "Associated snapshot deleted."
+                    )
+
+                except OSError as exc:
+
+                    image_message = (
+                        "Event record deleted, but "
+                        f"snapshot removal failed: {exc}"
+                    )
+
+            else:
+
+                image_message = (
+                    "Event record deleted. The snapshot "
+                    "file was already missing."
+                )
+
+        return (
+            True,
+            (
+                f"EventID {event_id} was deleted.\n"
+                f"{image_message}"
+            )
+        )
+
+    except Exception as exc:
+
+        conn.rollback()
+
+        return (
+            False,
+            f"Event deletion failed: {exc}"
+        )
+
+    finally:
+
+        conn.close()
+
+        
 # ----------------------------------
 # MENU BUILDERS
 # ----------------------------------
@@ -245,13 +845,19 @@ def process_command(
             return (
                 "PEOPLE",
                 """
-            ADD PERSON
+ADD PERSON
 
-            Reply with:
+The most recent event snapshot will be used
+as the reference image.
 
-            Person Name
-            """
-            )
+Make sure only the person being enrolled is
+visible in that event snapshot.
+
+Reply with the person's name.
+
+Reply CANCEL to cancel.
+"""
+        )
 
         elif command == "2":
 
@@ -272,6 +878,8 @@ PersonID,NewName
 Example:
 
 5,Rachel Lamaster
+
+Reply CANCEL to cancel.
 """
             )
 
@@ -294,6 +902,8 @@ PersonID
 Example:
 
 5
+
+Reply CANCEL to cancel.
 """
             )
 
@@ -326,6 +936,8 @@ VIEW EVENT
 Reply with:
 
 EventID
+
+Reply CANCEL to cancel.
 """
             )
 
@@ -344,6 +956,8 @@ DELETE EVENT
 Reply with:
 
 EventID
+
+Reply CANCEL to cancel.
 """
             )
 
@@ -425,66 +1039,178 @@ def process_pending_action(
 
     command = command.strip()
 
-    if pending_action == "ADD_PERSON":
+    if command.upper() == "CANCEL":
 
         clear_pending_action(
             sender
         )
 
+        current_state = get_state(
+            sender
+        )
+
+        if current_state == "PEOPLE":
+
+            return (
+                "Action cancelled.\n\n"
+                f"{build_people_menu()}"
+            )
+
+        if current_state == "EVENTS":
+
+            return (
+                "Action cancelled.\n\n"
+                f"{build_events_menu()}"
+            )
+
         return (
-            f"Person '{command}' "
-            f"would be added.\n\n"
-            f"(Database integration "
-            f"coming next.)\n\n"
-            f"{build_people_menu()}"
+            "Action cancelled.\n\n"
+            f"{build_main_menu()}"
+        )
+
+    if pending_action == "ADD_PERSON":
+
+        success, result_message = (
+            add_person_from_latest_event(
+                command
+            )
+        )
+
+        if success:
+
+            clear_pending_action(
+                sender
+            )
+
+            return (
+                f"{result_message}\n\n"
+                f"{build_people_menu()}"
+            )
+
+        return (
+            f"{result_message}\n\n"
+            "Reply with another name to try again, "
+            "or reply CANCEL."
         )
 
     elif pending_action == "RENAME_PERSON":
 
-        clear_pending_action(
-            sender
+        parts = command.split(
+            ",",
+            1
         )
 
+        if len(parts) != 2:
+
+            return (
+                "Invalid rename format.\n\n"
+                "Reply with:\n"
+                "PersonID,NewName\n\n"
+                "Example:\n"
+                "5,Rachel Lamaster\n\n"
+                "Reply CANCEL to cancel."
+            )
+
+        person_id = parts[0].strip()
+        new_name = parts[1].strip()
+
+        success, result_message = (
+            rename_person(
+                person_id,
+                new_name
+            )
+        )
+
+        if success:
+
+            clear_pending_action(
+                sender
+            )
+
+            return (
+                f"{result_message}\n\n"
+                f"{build_people_menu()}"
+            )
+
         return (
-            f"Rename request:\n"
-            f"{command}\n\n"
-            f"{build_people_menu()}"
+            f"{result_message}\n\n"
+            "Reply with PersonID,NewName to try "
+            "again, or reply CANCEL."
         )
 
     elif pending_action == "DELETE_PERSON":
 
-        clear_pending_action(
-            sender
+        success, result_message = (
+            delete_person(
+                command
+            )
         )
 
+        if success:
+
+            clear_pending_action(
+                sender
+            )
+
+            return (
+                f"{result_message}\n\n"
+                f"{build_people_menu()}"
+            )
+
         return (
-            f"Delete request:\n"
-            f"{command}\n\n"
-            f"{build_people_menu()}"
+            f"{result_message}\n\n"
+            "Reply with another PersonID to try "
+            "again, or reply CANCEL."
         )
 
     elif pending_action == "VIEW_EVENT":
 
-        clear_pending_action(
-            sender
+        success, result_message = (
+            get_event_details(
+                command
+            )
         )
 
+        if success:
+
+            clear_pending_action(
+                sender
+            )
+
+            return (
+                f"{result_message}\n\n"
+                f"{build_events_menu()}"
+            )
+
         return (
-            f"Event requested:\n"
-            f"{command}\n\n"
-            f"{build_events_menu()}"
+            f"{result_message}\n\n"
+            "Reply with another EventID to try "
+            "again, or reply CANCEL."
         )
 
     elif pending_action == "DELETE_EVENT":
 
-        clear_pending_action(
-            sender
+        success, result_message = (
+            delete_event(
+                command
+            )
         )
 
+        if success:
+
+            clear_pending_action(
+                sender
+            )
+
+            return (
+                f"{result_message}\n\n"
+                f"{build_events_menu()}"
+            )
+
         return (
-            f"Delete Event:\n"
-            f"{command}\n\n"
-            f"{build_events_menu()}"
+            f"{result_message}\n\n"
+            "Reply with another EventID to try "
+            "again, or reply CANCEL."
         )
 
     clear_pending_action(
@@ -580,7 +1306,9 @@ def get_latest_command():
         raw
     )
 
-    sender = msg["From"]
+    sender = parseaddr(
+    msg["From"]
+)[1].lower()
 
     print(
         f"\nSENDER: {sender}"
@@ -703,7 +1431,7 @@ def run_mobile_dashboard():
                 )
             )
 
-        time.sleep(15)
+        time.sleep(5)
         
 if __name__ == "__main__":
 
