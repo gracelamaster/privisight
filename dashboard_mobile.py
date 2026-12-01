@@ -189,6 +189,7 @@ def build_status_menu():
 # ----------------------------------
 
 def process_command(
+    sender,
     current_state,
     command
 ):
@@ -516,6 +517,7 @@ def process_email(
     )
 
     new_state, response = process_command(
+        sender,
         current_state,
         command
     )
