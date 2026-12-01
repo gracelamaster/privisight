@@ -96,6 +96,10 @@ while True:
     motion_score = cv2.countNonZero(
         thresh
     )
+    if motion_score > 500:
+    print(
+        f"[MOTION] Score: {motion_score}"
+    )
 
     success, encoded = cv2.imencode(
         ".jpg",
