@@ -13,7 +13,7 @@
 import cv2
 
 from datetime import datetime, timedelta
-
+from database import add_recognition_detection
 from rolling_buffer import RollingSnapshotBuffer
 from event_manager import EventManager
 from recognize_face import recognize_face
@@ -97,7 +97,7 @@ while True:
         thresh
     )
     if motion_score > 500:
-    print(
+        print(
         f"[MOTION] Score: {motion_score}"
     )
 
@@ -158,9 +158,25 @@ while True:
 
             if result:
 
+                detection_id = add_recognition_detection(
+                    event_id=event_id,
+                    person_id=result["person_id"],
+                    confidence=result["confidence"]
+                )
+
                 print(
                     f"[EVENT] Person: "
                     f"{result['name']}"
+                )
+
+                print(
+                    f"[EVENT] Confidence: "
+                    f"{result['confidence']:.2%}"
+                )
+
+                print(
+                    f"[EVENT] Detection ID: "
+                    f"{detection_id}"
                 )
 
             else:
@@ -168,6 +184,7 @@ while True:
                 print(
                     "[EVENT] Unknown Person"
                 )
+
 
         except Exception as exc:
 
