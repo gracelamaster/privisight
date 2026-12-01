@@ -15,6 +15,7 @@ load_dotenv()
 DB_PATH = "data/faces.db"
 
 USER_STATES = {}
+USER_PENDING_ACTION = {}
 
 
 # ----------------------------------
@@ -233,7 +234,69 @@ def process_command(
 
     elif current_state == "PEOPLE":
 
-        if command == "4":
+        if command == "1":
+
+            set_pending_action(
+                sender,
+                "ADD_PERSON"
+            )
+
+            return (
+                "PEOPLE",
+                """
+            ADD PERSON
+
+            Reply with:
+
+            Person Name
+            """
+            )
+
+        elif command == "2":
+
+            set_pending_action(
+                sender,
+                "RENAME_PERSON"
+            )
+
+            return (
+                "PEOPLE",
+                """
+RENAME PERSON
+
+Reply with:
+
+PersonID,NewName
+
+Example:
+
+5,Rachel Lamaster
+"""
+            )
+
+        elif command == "3":
+
+            set_pending_action(
+                sender,
+                "DELETE_PERSON"
+            )
+
+            return (
+                "PEOPLE",
+                """
+DELETE PERSON
+
+Reply with:
+
+PersonID
+
+Example:
+
+5
+"""
+            )
+
+        elif command == "4":
 
             return (
                 "MAIN",
@@ -247,7 +310,43 @@ def process_command(
 
     elif current_state == "EVENTS":
 
-        if command == "3":
+        if command == "1":
+
+            set_pending_action(
+                sender,
+                "VIEW_EVENT"
+            )
+
+            return (
+                "EVENTS",
+                """
+VIEW EVENT
+
+Reply with:
+
+EventID
+"""
+            )
+
+        elif command == "2":
+
+            set_pending_action(
+                sender,
+                "DELETE_EVENT"
+            )
+
+            return (
+                "EVENTS",
+                """
+DELETE EVENT
+
+Reply with:
+
+EventID
+"""
+            )
+
+        elif command == "3":
 
             return (
                 "MAIN",
@@ -291,11 +390,126 @@ def set_state(
 
     USER_STATES[sender] = state
 
+def get_pending_action(
+    sender
+):
+
+    return USER_PENDING_ACTION.get(
+        sender
+    )
+
+
+def set_pending_action(
+    sender,
+    action
+):
+
+    USER_PENDING_ACTION[sender] = action
+
+
+def clear_pending_action(
+    sender
+):
+
+    USER_PENDING_ACTION.pop(
+        sender,
+        None
+    )
+
+def process_pending_action(
+    sender,
+    pending_action,
+    command
+):
+
+    command = command.strip()
+
+    if pending_action == "ADD_PERSON":
+
+        clear_pending_action(
+            sender
+        )
+
+        return (
+            f"Person '{command}' "
+            f"would be added.\n\n"
+            f"(Database integration "
+            f"coming next.)\n\n"
+            f"{build_people_menu()}"
+        )
+
+    elif pending_action == "RENAME_PERSON":
+
+        clear_pending_action(
+            sender
+        )
+
+        return (
+            f"Rename request:\n"
+            f"{command}\n\n"
+            f"{build_people_menu()}"
+        )
+
+    elif pending_action == "DELETE_PERSON":
+
+        clear_pending_action(
+            sender
+        )
+
+        return (
+            f"Delete request:\n"
+            f"{command}\n\n"
+            f"{build_people_menu()}"
+        )
+
+    elif pending_action == "VIEW_EVENT":
+
+        clear_pending_action(
+            sender
+        )
+
+        return (
+            f"Event requested:\n"
+            f"{command}\n\n"
+            f"{build_events_menu()}"
+        )
+
+    elif pending_action == "DELETE_EVENT":
+
+        clear_pending_action(
+            sender
+        )
+
+        return (
+            f"Delete Event:\n"
+            f"{command}\n\n"
+            f"{build_events_menu()}"
+        )
+
+    clear_pending_action(
+        sender
+    )
+
+    return build_main_menu()
 
 def process_email(
     sender,
     command
 ):
+
+    pending_action = (
+        get_pending_action(
+            sender
+        )
+    )
+
+    if pending_action:
+
+        return process_pending_action(
+            sender,
+            pending_action,
+            command
+        )
 
     current_state = get_state(
         sender
@@ -312,7 +526,6 @@ def process_email(
     )
 
     return response
-
 
 # ----------------------------------
 # EMAIL FUNCTIONS

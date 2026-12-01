@@ -219,6 +219,6 @@ if __name__ == "__main__":
         subject="PRIVISIGHT ALERT",
         message_body="Stranger detected at entryway! Snapshot attached.",
         image_path=snapshot
-        )
+    )
 
     asyncio.run(run_tests())
