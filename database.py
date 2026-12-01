@@ -1,100 +1,179 @@
-import sqlite3
+"""
+database.py
+
+SQLite database setup and shared operations for Privisight.
+"""
+
 import os
+import sqlite3
+
+
+BASE_DIR = os.path.dirname(
+    os.path.abspath(__file__)
+)
 
 DB_PATH = os.path.join(
+    BASE_DIR,
     "data",
     "faces.db"
 )
 
+
 def get_connection():
 
-    return sqlite3.connect(
+    conn = sqlite3.connect(
         DB_PATH
     )
 
+    conn.execute(
+        "PRAGMA foreign_keys = ON"
+    )
 
-def init_db():
-    conn = sqlite3.connect(DB_PATH)
+    return conn
 
-    cursor = conn.cursor()
-
-    cursor.execute("""
-        CREATE TABLE IF NOT EXISTS detections (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            filename TEXT,
-            faces_found INTEGER,
-            detected_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-        )
-    """)
-
-    conn.commit()
-    conn.close()
 
 def create_tables():
 
+    os.makedirs(
+        os.path.dirname(DB_PATH),
+        exist_ok=True
+    )
+
     conn = get_connection()
-
     cursor = conn.cursor()
 
-    cursor.execute("""
-    CREATE TABLE IF NOT EXISTS Events (
+    try:
 
-        EventID INTEGER PRIMARY KEY AUTOINCREMENT,
+        cursor.execute(
+            """
+            CREATE TABLE IF NOT EXISTS People
+            (
+                PersonID INTEGER
+                    PRIMARY KEY AUTOINCREMENT,
 
-        Timestamp DATETIME
-            DEFAULT CURRENT_TIMESTAMP,
+                Name TEXT
+                    NOT NULL
+            )
+            """
+        )
 
-        ImagePath TEXT,
+        cursor.execute(
+            """
+            CREATE TABLE IF NOT EXISTS FaceEncodings
+            (
+                EncodingID INTEGER
+                    PRIMARY KEY AUTOINCREMENT,
 
-        MotionScore INTEGER,
+                PersonID INTEGER
+                    NOT NULL,
 
-        Reviewed INTEGER
-            DEFAULT 0
-    )
-    """)
+                EncodingData BLOB
+                    NOT NULL,
 
-    cursor.execute("""
-    CREATE TABLE IF NOT EXISTS Detections (
+                FOREIGN KEY (PersonID)
+                    REFERENCES People(PersonID)
+                    ON DELETE CASCADE
+            )
+            """
+        )
 
-        DetectionID INTEGER
-            PRIMARY KEY AUTOINCREMENT,
+        cursor.execute(
+            """
+            CREATE TABLE IF NOT EXISTS Events
+            (
+                EventID INTEGER
+                    PRIMARY KEY AUTOINCREMENT,
 
-        EventID INTEGER,
+                Timestamp DATETIME
+                    DEFAULT CURRENT_TIMESTAMP,
 
-        PersonID INTEGER,
+                ImagePath TEXT,
 
-        Confidence REAL
-    )
-    """)
+                MotionScore INTEGER,
 
-    conn.commit()
+                Reviewed INTEGER
+                    DEFAULT 0
+            )
+            """
+        )
 
-    conn.close()
-    
-def add_detection(filename, faces_found):
-    conn = sqlite3.connect(DB_PATH)
+        cursor.execute(
+            """
+            CREATE TABLE IF NOT EXISTS Detections
+            (
+                DetectionID INTEGER
+                    PRIMARY KEY AUTOINCREMENT,
 
-    cursor = conn.cursor()
+                EventID INTEGER
+                    NOT NULL,
 
-    cursor.execute("""
-        INSERT INTO detections
-        (filename, faces_found)
-        VALUES (?, ?)
-    """, (filename, faces_found))
+                PersonID INTEGER,
 
-    conn.commit()
-    conn.close()
+                Confidence REAL,
 
-    def add_recognition_detection(
+                FOREIGN KEY (EventID)
+                    REFERENCES Events(EventID)
+                    ON DELETE CASCADE,
+
+                FOREIGN KEY (PersonID)
+                    REFERENCES People(PersonID)
+                    ON DELETE SET NULL
+            )
+            """
+        )
+
+        conn.commit()
+
+    except Exception:
+
+        conn.rollback()
+        raise
+
+    finally:
+
+        conn.close()
+
+
+def add_recognition_detection(
     event_id,
     person_id,
     confidence
 ):
 
-        conn = get_connection()
+    conn = get_connection()
     cursor = conn.cursor()
 
     try:
+
+        cursor.execute(
+            """
+            SELECT EventID
+            FROM Events
+            WHERE EventID = ?
+            """,
+            (event_id,)
+        )
+
+        if cursor.fetchone() is None:
+
+            raise ValueError(
+                f"EventID {event_id} does not exist."
+            )
+
+        cursor.execute(
+            """
+            SELECT PersonID
+            FROM People
+            WHERE PersonID = ?
+            """,
+            (person_id,)
+        )
+
+        if cursor.fetchone() is None:
+
+            raise ValueError(
+                f"PersonID {person_id} does not exist."
+            )
 
         cursor.execute(
             """
