@@ -23,7 +23,7 @@ from recognize_face import recognize_face
 # Configuration
 # -----------------------------
 
-EVENT_THRESHOLD = 5000
+EVENT_THRESHOLD = 2500
 ALERT_COOLDOWN_SECONDS = 30
 
 
