@@ -1,3 +1,10 @@
+"""
+recognize_face.py
+
+Recognizes the first detectable face in an event image
+using face encodings stored in SQLite.
+"""
+
 import sqlite3
 import pickle
 
@@ -5,6 +12,8 @@ import face_recognition
 
 
 DB_PATH = "data/faces.db"
+
+MATCH_TOLERANCE = 0.50
 
 
 def recognize_face(
@@ -17,87 +26,88 @@ def recognize_face(
 
     cursor = conn.cursor()
 
-    cursor.execute("""
-    SELECT
-        PersonID,
-        EncodingData
-    FROM FaceEncodings
-    """)
+    cursor.execute(
+        """
+        SELECT
+            FaceEncodings.PersonID,
+            People.Name,
+            FaceEncodings.EncodingData
+        FROM FaceEncodings
+        JOIN People
+            ON FaceEncodings.PersonID =
+               People.PersonID
+        """
+    )
 
-    known_encodings = []
+    rows = cursor.fetchall()
+
+    conn.close()
+
+    if not rows:
+
+        return None
+
     known_ids = []
+    known_names = []
+    known_encodings = []
 
-    for row in cursor.fetchall():
+    for person_id, name, encoding_data in rows:
 
         known_ids.append(
-            row[0]
+            person_id
+        )
+
+        known_names.append(
+            name
         )
 
         known_encodings.append(
             pickle.loads(
-                row[1]
+                encoding_data
             )
         )
-
-    conn.close()
 
     image = face_recognition.load_image_file(
         image_path
     )
 
-    encodings = (
+    face_encodings = (
         face_recognition.face_encodings(
             image
         )
     )
 
-    if len(encodings) == 0:
+    if not face_encodings:
 
         return None
 
-    target_encoding = (
-        encodings[0]
+    detected_encoding = face_encodings[0]
+
+    distances = face_recognition.face_distance(
+        known_encodings,
+        detected_encoding
     )
 
-    matches = (
-        face_recognition.compare_faces(
-            known_encodings,
-            target_encoding
+    best_index = distances.argmin()
+    best_distance = float(
+        distances[best_index]
+    )
+
+    if best_distance > MATCH_TOLERANCE:
+
+        return None
+
+    confidence = max(
+        0.0,
+        min(
+            1.0,
+            1.0 - best_distance
         )
     )
 
-    if True not in matches:
-
-        return None
-
-    match_index = (
-        matches.index(True)
-    )
-
-    person_id = (
-        known_ids[match_index]
-    )
-
-    conn = sqlite3.connect(
-        DB_PATH
-    )
-
-    cursor = conn.cursor()
-
-    cursor.execute(
-        """
-        SELECT Name
-        FROM People
-        WHERE PersonID = ?
-        """,
-        (person_id,)
-    )
-
-    row = cursor.fetchone()
-
-    conn.close()
-
     return {
-        "person_id": person_id,
-        "name": row[0]
+        "person_id": known_ids[best_index],
+        "name": known_names[best_index],
+        "confidence": confidence,
+        "distance": best_distance
     }

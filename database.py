@@ -84,3 +84,46 @@ def add_detection(filename, faces_found):
 
     conn.commit()
     conn.close()
+
+    def add_recognition_detection(
+    event_id,
+    person_id,
+    confidence
+):
+
+        conn = get_connection()
+    cursor = conn.cursor()
+
+    try:
+
+        cursor.execute(
+            """
+            INSERT INTO Detections
+            (
+                EventID,
+                PersonID,
+                Confidence
+            )
+            VALUES (?, ?, ?)
+            """,
+            (
+                event_id,
+                person_id,
+                confidence
+            )
+        )
+
+        detection_id = cursor.lastrowid
+
+        conn.commit()
+
+        return detection_id
+
+    except Exception:
+
+        conn.rollback()
+        raise
+
+    finally:
+
+        conn.close()
