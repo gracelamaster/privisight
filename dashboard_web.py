@@ -1,3 +1,5 @@
+import subprocess
+
 from flask import (
     Flask,
     jsonify,
@@ -14,6 +16,52 @@ app = Flask(__name__)
 
 WEB_USER = "privisight-web-user"
 
+@app.post("/start_detector")
+def start_detector():
+
+    try:
+
+        result = subprocess.run(
+            [
+                "pgrep",
+                "-f",
+                "detector.py"
+            ],
+            capture_output=True,
+            text=True
+        )
+
+        if result.stdout.strip():
+
+            return jsonify(
+                {
+                    "response":
+                        "Detector already running."
+                }
+            )
+
+        subprocess.Popen(
+            [
+                "python",
+                "detector.py"
+            ]
+        )
+
+        return jsonify(
+            {
+                "response":
+                    "Detector started."
+            }
+        )
+
+    except Exception as exc:
+
+        return jsonify(
+            {
+                "response":
+                    f"Failed: {exc}"
+            }
+        )
 
 @app.route("/")
 def index():
