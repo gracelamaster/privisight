@@ -12,6 +12,8 @@ from dashboard_mobile import (
     process_email
 )
 
+from flask import send_from_directory
+
 app = Flask(__name__)
 
 WEB_USER = "privisight-web-user"
@@ -71,6 +73,15 @@ def index():
         initial_message=build_main_menu()
     )
 
+@app.route(
+    "/events/<path:filename>"
+)
+def event_image(filename):
+
+    return send_from_directory(
+        "events",
+        filename
+    )
 
 @app.post("/command")
 def command():
@@ -101,9 +112,18 @@ def command():
         user_command
     )
 
+    if isinstance(
+        response,
+        dict
+    ):
+
+        return jsonify(
+            response
+        )
+
     return jsonify(
         {
-            "response": response
+            "message": response
         }
     )
 

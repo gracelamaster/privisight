@@ -152,30 +152,74 @@ async function sendCommand(){
     const data =
         await response.json();
 
-    addMessage(
-        data.response,
-        "system"
-    );
-}
+    if(data.image){
 
-async function startDetector(){
-
-    const response =
-        await fetch(
-            "/start_detector",
-            {
-                method:"POST"
-            }
+        addMessage(
+            data.message,
+            "system"
         );
 
-    const data =
-        await response.json();
+        addImage(
+            data.image
+        );
 
-    addMessage(
-        data.response,
-        "system"
-    );
+    }else{
+
+        addMessage(
+            data.message,
+            "system"
+        );
+    }
 }
+
+
+function addImage(
+    imagePath
+){
+
+    const container =
+        document.getElementById(
+            "messages"
+        );
+
+    const img =
+        document.createElement(
+            "img"
+        );
+
+    const filename =
+        imagePath.split("/").pop();
+
+    img.src =
+        "/events/" +
+        filename;
+
+    img.style.maxWidth =
+        "500px";
+
+    img.style.maxHeight =
+        "400px";
+
+    img.style.display =
+        "block";
+
+    img.style.marginTop =
+        "10px";
+
+    img.style.marginBottom =
+        "20px";
+
+    img.style.borderRadius =
+        "20px";
+
+    container.appendChild(
+        img
+    );
+
+    container.scrollTop =
+        container.scrollHeight;
+}
+
 
 function addMessage(
     text,
@@ -207,6 +251,7 @@ function addMessage(
         container.scrollHeight;
 }
 
+
 document
 .getElementById(
     "command"
@@ -219,6 +264,7 @@ document
             event.key ===
             "Enter"
         ){
+
             sendCommand();
         }
     }

@@ -608,8 +608,11 @@ def get_event_details(event_id):
 
         return (
             True,
-            message
-        )
+            {
+                "message": message,
+                "image": event[2]
+            }
+)
 
     except Exception as exc:
 
@@ -1420,8 +1423,7 @@ def process_pending_action(
             )
 
             return (
-                f"{result_message}\n\n"
-                f"{build_events_menu()}"
+                result_message
             )
 
         return (
