@@ -9,6 +9,7 @@ import asyncio
 import pickle
 import face_recognition
 import cv2
+import subprocess
 
 from dotenv import load_dotenv
 from alerts import broadcast_alert
@@ -762,7 +763,8 @@ PRIVISIGHT DASHBOARD
 1. Manage People
 2. Manage Events
 3. System Status
-4. Exit
+4. Detector Control
+5. Exit
 
 Reply with your selection.
 """
@@ -909,6 +911,18 @@ Reply with your selection.
 """
     return message
 
+def build_detector_menu():
+
+    return """
+DETECTOR CONTROL
+
+1. Start Detector
+2. Stop Detector
+3. Status
+0. Back
+
+Reply with your selection.
+"""
 
 # ----------------------------------
 # STATE ENGINE
@@ -944,14 +958,20 @@ def process_command(
                 "STATUS",
                 build_status_menu()
             )
-
         elif command == "4":
+
+            return (
+                "DETECTOR",
+                build_detector_menu()
+            )
+
+        elif command == "5":
 
             return (
                 "EXIT",
                 "Session ended."
             )
-
+        
         else:
 
             return (
@@ -1111,6 +1131,96 @@ Reply with '0' to CANCEL.
             "STATUS",
             build_status_menu()
         )
+
+    elif current_state == "DETECTOR":
+
+        if command == "1":
+
+            result = subprocess.run(
+                [
+                    "pgrep",
+                    "-f",
+                    "detector.py"
+                ],
+                capture_output=True,
+                text=True
+            )
+
+            if result.stdout.strip():
+
+                return (
+                    "DETECTOR",
+                    "Detector already running.\n\n"
+                    + build_detector_menu()
+                )
+
+            subprocess.Popen(
+                [
+                    "python",
+                    "detector.py"
+                ]
+            )
+
+            return (
+                "DETECTOR",
+                "Detector started.\n\n"
+                + build_detector_menu()
+            )
+
+        elif command == "2":
+
+            subprocess.run(
+                [
+                    "pkill",
+                    "-f",
+                    "detector.py"
+                ]
+            )
+
+            return (
+                "DETECTOR",
+                "Detector stopped.\n\n"
+                + build_detector_menu()
+            )
+
+        elif command == "3":
+
+            result = subprocess.run(
+                [
+                    "pgrep",
+                    "-f",
+                    "detector.py"
+                ],
+                capture_output=True,
+                text=True
+            )
+
+            if result.stdout.strip():
+
+                status = "RUNNING"
+
+            else:
+
+                status = "STOPPED"
+
+            return (
+                "DETECTOR",
+                f"Detector Status: {status}\n\n"
+                + build_detector_menu()
+            )
+
+        elif command == "0":
+
+            return (
+                "MAIN",
+                build_main_menu()
+            )
+
+        return (
+            "DETECTOR",
+            build_detector_menu()
+        )
+
 
     return (
         "MAIN",
