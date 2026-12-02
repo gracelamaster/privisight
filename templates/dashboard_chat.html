@@ -110,6 +110,9 @@ button{
         Send
     </button>
 
+    <button onclick="startDetector()">
+    Start Detector
+    </button>
 </footer>
 
 <script>
@@ -146,6 +149,25 @@ async function sendCommand(){
                 body:JSON.stringify({
                     command:value
                 })
+            }
+        );
+
+    const data =
+        await response.json();
+
+    addMessage(
+        data.response,
+        "system"
+    );
+}
+
+async function startDetector(){
+
+    const response =
+        await fetch(
+            "/start_detector",
+            {
+                method:"POST"
             }
         );
 
