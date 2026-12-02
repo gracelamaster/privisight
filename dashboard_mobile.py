@@ -8,6 +8,7 @@ import time
 import asyncio
 import pickle
 import face_recognition
+import cv2
 
 from dotenv import load_dotenv
 from alerts import broadcast_alert
@@ -30,6 +31,126 @@ def get_connection():
     return sqlite3.connect(
         DB_PATH
     )
+
+def add_person_from_camera(name):
+
+    name = name.strip()
+
+    if not name:
+
+        return (
+            False,
+            "Person name cannot be blank."
+        )
+
+    conn = get_connection()
+    cursor = conn.cursor()
+
+    try:
+
+        cursor.execute(
+            """
+            SELECT PersonID
+            FROM People
+            WHERE LOWER(Name)=LOWER(?)
+            """,
+            (name,)
+        )
+
+        if cursor.fetchone():
+
+            return (
+                False,
+                f"'{name}' is already enrolled."
+            )
+
+        camera = cv2.VideoCapture(0)
+
+        ret, frame = camera.read()
+
+        camera.release()
+
+        if not ret:
+
+            return (
+                False,
+                "Unable to capture image."
+            )
+
+        rgb_frame = cv2.cvtColor(
+            frame,
+            cv2.COLOR_BGR2RGB
+        )
+
+        encodings = (
+            face_recognition.face_encodings(
+                rgb_frame
+            )
+        )
+
+        if len(encodings) == 0:
+
+            return (
+                False,
+                "No face detected."
+            )
+
+        if len(encodings) > 1:
+
+            return (
+                False,
+                "More than one face detected."
+            )
+
+        cursor.execute(
+            """
+            INSERT INTO People (Name)
+            VALUES (?)
+            """,
+            (name,)
+        )
+
+        person_id = cursor.lastrowid
+
+        cursor.execute(
+            """
+            INSERT INTO FaceEncodings
+            (
+                PersonID,
+                EncodingData
+            )
+            VALUES (?, ?)
+            """,
+            (
+                person_id,
+                pickle.dumps(
+                    encodings[0]
+                )
+            )
+        )
+
+        conn.commit()
+
+        return (
+            True,
+            (
+                f"'{name}' enrolled successfully.\n"
+                f"PersonID: {person_id}"
+            )
+        )
+
+    except Exception as exc:
+
+        conn.rollback()
+
+        return (
+            False,
+            f"Enrollment failed: {exc}"
+        )
+
+    finally:
+
+        conn.close()
 
 def add_person_from_latest_event(name):
 
@@ -852,11 +973,10 @@ def process_command(
                 """
 ADD PERSON
 
-The most recent event snapshot will be used
-as the reference image.
+The camera will capture a new image when
+you submit the person's name.
 
-Make sure only the person being enrolled is
-visible in that event snapshot.
+Make sure only the new person is visible.
 
 Reply with the person's name.
 
@@ -1083,7 +1203,7 @@ def process_pending_action(
     if pending_action == "ADD_PERSON":
 
         success, result_message = (
-            add_person_from_latest_event(
+            add_person_from_camera(
                 command
             )
         )
