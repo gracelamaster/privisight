@@ -855,7 +855,7 @@ visible in that event snapshot.
 
 Reply with the person's name.
 
-Reply CANCEL to cancel.
+Reply with '0' to CANCEL.
 """
         )
 
@@ -879,7 +879,7 @@ Example:
 
 5,Rachel Lamaster
 
-Reply CANCEL to cancel.
+Reply with '0' to CANCEL.
 """
             )
 
@@ -903,7 +903,7 @@ Example:
 
 5
 
-Reply CANCEL to cancel.
+Reply with '0' to CANCEL.
 """
             )
 
@@ -937,7 +937,7 @@ Reply with:
 
 EventID
 
-Reply CANCEL to cancel.
+Reply with '0' to CANCEL.
 """
             )
 
@@ -957,7 +957,7 @@ Reply with:
 
 EventID
 
-Reply CANCEL to cancel.
+Reply with '0' to CANCEL.
 """
             )
 
@@ -1039,7 +1039,7 @@ def process_pending_action(
 
     command = command.strip()
 
-    if command.upper() == "CANCEL":
+    if command.upper() == "0":
 
         clear_pending_action(
             sender
@@ -1090,7 +1090,7 @@ def process_pending_action(
         return (
             f"{result_message}\n\n"
             "Reply with another name to try again, "
-            "or reply CANCEL."
+            "or reply with '0' to CANCEL."
         )
 
     elif pending_action == "RENAME_PERSON":
@@ -1108,7 +1108,7 @@ def process_pending_action(
                 "PersonID,NewName\n\n"
                 "Example:\n"
                 "5,Rachel Lamaster\n\n"
-                "Reply CANCEL to cancel."
+                "Reply with '0' to CANCEL."
             )
 
         person_id = parts[0].strip()
@@ -1135,7 +1135,7 @@ def process_pending_action(
         return (
             f"{result_message}\n\n"
             "Reply with PersonID,NewName to try "
-            "again, or reply CANCEL."
+            "again, or reply with '0' to CANCEL."
         )
 
     elif pending_action == "DELETE_PERSON":
@@ -1160,7 +1160,7 @@ def process_pending_action(
         return (
             f"{result_message}\n\n"
             "Reply with another PersonID to try "
-            "again, or reply CANCEL."
+            "again, or reply with '0' to CANCEL."
         )
 
     elif pending_action == "VIEW_EVENT":
@@ -1185,7 +1185,7 @@ def process_pending_action(
         return (
             f"{result_message}\n\n"
             "Reply with another EventID to try "
-            "again, or reply CANCEL."
+            "again, or reply with '0' to CANCEL."
         )
 
     elif pending_action == "DELETE_EVENT":
@@ -1210,7 +1210,7 @@ def process_pending_action(
         return (
             f"{result_message}\n\n"
             "Reply with another EventID to try "
-            "again, or reply CANCEL."
+            "again, or reply with '0' to CANCEL."
         )
 
     clear_pending_action(
