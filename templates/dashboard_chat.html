@@ -220,6 +220,47 @@ function addImage(
         container.scrollHeight;
 }
 
+let lastAlertCount = 0;
+
+async function pollNotifications(){
+
+    const response =
+        await fetch(
+            "/notifications"
+        );
+
+    const alerts =
+        await response.json();
+
+    if(
+        alerts.length <=
+        lastAlertCount
+    ){
+        return;
+    }
+
+    const newest =
+        alerts[
+            alerts.length - 1
+        ];
+
+    addMessage(
+        newest.message,
+        "system"
+    );
+
+    if(
+        newest.image
+    ){
+
+        addImage(
+            newest.image
+        );
+    }
+
+    lastAlertCount =
+        alerts.length;
+}
 
 function addMessage(
     text,
@@ -269,6 +310,13 @@ document
         }
     }
 );
+
+    pollNotifications();
+
+    setInterval(
+        pollNotifications,
+        3000
+    );
 
 </script>
 

@@ -5,6 +5,7 @@ import mimetypes
 import logging
 import aiosmtplib
 import cv2
+import json
 from email.message import EmailMessage
 from typing import Optional, List, Tuple
 from dotenv import load_dotenv
@@ -65,7 +66,7 @@ def capture_demo_snapshot():
     )
 
     image_path = (
-        "captures/live_demo.jpg"
+        "events/live_demo.jpg"
     )
 
     cv2.imwrite(
@@ -202,6 +203,25 @@ async def broadcast_alert(
     return results
 
 
+def write_web_alert(
+    message,
+    image_path=None
+):
+
+    with open(
+        "web_alerts.txt",
+        "a"
+    ) as f:
+
+        f.write(
+            json.dumps(
+                {
+                    "message": message,
+                    "image": image_path
+                }
+            ) + "\n"
+        )
+
 # ================= Testing & Verification =================
 if __name__ == "__main__":
     async def run_tests():
@@ -214,6 +234,11 @@ if __name__ == "__main__":
         print("\n--- Testing Text + LIVE Snapshot Broadcast ---")
         # Ensure a test snapshot exists or set image_path to a valid path
         snapshot = capture_demo_snapshot()
+
+        write_web_alert(
+            "STRANGER DETECTED",
+            snapshot
+        )
 
         await broadcast_alert(
         subject="PRIVISIGHT ALERT",

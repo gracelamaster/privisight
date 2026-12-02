@@ -1,4 +1,6 @@
 import subprocess
+import os
+import json
 
 from flask import (
     Flask,
@@ -82,6 +84,36 @@ def event_image(filename):
         "events",
         filename
     )
+
+@app.route("/notifications")
+def notifications():
+
+    alerts = []
+
+    if os.path.exists(
+        "web_alerts.txt"
+    ):
+
+        with open(
+            "web_alerts.txt",
+            "r"
+        ) as f:
+
+            for line in f:
+
+                try:
+
+                    alerts.append(
+                        json.loads(
+                            line
+                        )
+                    )
+
+                except:
+
+                    pass
+
+    return jsonify(alerts)
 
 @app.post("/command")
 def command():
