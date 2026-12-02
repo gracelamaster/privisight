@@ -1,0 +1,69 @@
+from flask import (
+    Flask,
+    jsonify,
+    render_template,
+    request
+)
+
+from dashboard_mobile import (
+    build_main_menu,
+    process_email
+)
+
+app = Flask(__name__)
+
+WEB_USER = "privisight-web-user"
+
+
+@app.route("/")
+def index():
+
+    return render_template(
+        "dashboard_chat.html",
+        initial_message=build_main_menu()
+    )
+
+
+@app.post("/command")
+def command():
+
+    data = request.get_json(
+        silent=True
+    ) or {}
+
+    user_command = (
+        data.get(
+            "command",
+            ""
+        )
+        .strip()
+    )
+
+    if not user_command:
+
+        return jsonify(
+            {
+                "error":
+                    "Please enter a command."
+            }
+        ), 400
+
+    response = process_email(
+        WEB_USER,
+        user_command
+    )
+
+    return jsonify(
+        {
+            "response": response
+        }
+    )
+
+
+if __name__ == "__main__":
+
+    app.run(
+        host="0.0.0.0",
+        port=5000,
+        debug=False
+    )
