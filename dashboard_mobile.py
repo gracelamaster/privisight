@@ -780,7 +780,12 @@ def build_status_menu():
             )
 
     conn.close()
+    message += """
 
+0. Back
+
+Reply with your selection.
+"""
     return message
 
 
@@ -975,9 +980,16 @@ Reply with '0' to CANCEL.
 
     elif current_state == "STATUS":
 
+        if command == "0":
+
+            return (
+                "MAIN",
+                build_main_menu()
+            )
+
         return (
-            "MAIN",
-            build_main_menu()
+            "STATUS",
+            build_status_menu()
         )
 
     return (
