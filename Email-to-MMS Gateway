@@ -1,13 +1,13 @@
-\\privisight@gmail.com
-\\Madhatter@123
+\\emailadress omitted
+\\password omitted
 
 #LINES 5-14 SHOULD BE IN THE ENV FILE#
 # Gmail SMTP Configuration
-SMTP_SENDER_EMAIL="privisight@gmail.com"
-SMTP_APP_PASSWORD="xtwabrhawuarpqp"
+SMTP_SENDER_EMAIL="omitted@gmail.com"
+SMTP_APP_PASSWORD="omitted"
 
 # Comma-separated list of 10-digit phone numbers
-ALERT_RECIPIENT_PHONES="9403990826,9035217910,9035210416,9039446780,4696679945"
+ALERT_RECIPIENT_PHONES="omitted"
 
 # Matching comma-separated list of carrier keys (one per phone number)
 # Options: att, verizon, tmobile, cricket, boost, uscellular, googlefi
